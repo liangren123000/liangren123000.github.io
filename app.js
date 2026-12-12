@@ -1,10 +1,11 @@
 /* 0–9 随机选号器 · 逻辑层
-   规则：每组 5 位；因子不重复；同一组里同一个数字最多出现 2 次。 */
+   规则：点一次出 5 个号码，按 0.5 秒间隔依次亮出；
+        5 张牌用 5 个不同因子（打乱顺序）；同一组里同一个数字最多出现 2 次。 */
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-var G=5, MAX_SAME=2, startAt=performance.now(), trail=[], busy=false, lastTap=0, cx=null, resetTimer=0;
+var G=5, MAX_SAME=2, STEP=500, startAt=performance.now(), trail=[], busy=false, lastTap=0, cx=null;
 var st={round:[],pos:0,group:[],hist:[],counts:[0,0,0,0,0,0,0,0,0,0],total:0,lastId:null,prev:null,pt:null,last:null};
 
 function rnd(max){
@@ -23,18 +24,7 @@ function bucket(v){return Math.min(9,Math.floor((v>>>0)/4294967296*10))}
 function pad(n,w){var s=''+n;while(s.length<w)s='0'+s;return s}
 function hexa(h,a){var n=parseInt(h.slice(1),16);return 'rgba('+((n>>16)&255)+','+((n>>8)&255)+','+(n&255)+','+a+')'}
 function shuffle(a){var o=a.slice(),i,j,t;for(i=o.length-1;i>0;i--){j=rnd(i+1);t=o[i];o[i]=o[j];o[j]=t}return o}
-
-/* ---- 组内同一数字的计数 / 可选数字 ---- */
-function countIn(d){
-  var n=0,i;
-  for(i=0;i<st.group.length;i++) if(st.group[i].d===d) n++;
-  return n;
-}
-function allowedDigits(){
-  var out=[],d;
-  for(d=0;d<10;d++) if(countIn(d)<MAX_SAME) out.push(d);
-  return out;
-}
+function isDigit(d){return typeof d==='number'&&d>=0&&d<=9&&d===Math.floor(d)}
 
 function initChaos(){
   var a=(Date.now()>>>0)/4294967296,b=performance.now(),c=(b-Math.floor(b))*0.61803398875;
@@ -95,6 +85,7 @@ function setAccent(c){
   r.setProperty('--edge',hexa(c,0.38));
 }
 
+/* ---- 环形 0-9 ---- */
 (function(){
   var h='',i,a,x,y;
   for(i=0;i<10;i++){
@@ -114,6 +105,19 @@ function paintOrbit(d){
   }
 }
 
+/* ---- 组内计数 ---- */
+function countIn(d,list){
+  var n=0,i,arr=list||st.group;
+  for(i=0;i<arr.length;i++) if(arr[i].d===d) n++;
+  return n;
+}
+function allowedDigits(){
+  var out=[],d;
+  for(d=0;d<10;d++) if(countIn(d)<MAX_SAME) out.push(d);
+  return out;
+}
+
+/* ---- 渲染 ---- */
 function renderFactor(f,mode,reading){
   setAccent(f.c);
   $('fname').textContent=f.n;
@@ -136,14 +140,13 @@ function renderSlots(){
     }
   }
   $('slots').innerHTML=h;
-  var others=allowedDigits().length;
   $('gstat').textContent=st.group.length>=G
-    ? '本组已满 · 自动复位中'
-    : (st.group.length+' / '+G+' · 可抽 '+others+' 个数字');
+    ? '本组已满 · 再点一次出新一组'
+    : (st.group.length+' / '+G+' · 还可抽 '+allowedDigits().length+' 个数字');
 }
 
 function renderHist(){
-  if(!st.hist.length){$('hist').innerHTML='<span class="empty">每一次抽取会记录在这里</span>';$('htotal').textContent='0 次';return}
+  if(!st.hist.length){$('hist').innerHTML='<span class="empty">点击抽取后记录会出现在这里</span>';$('htotal').textContent='0 次';return}
   var h='',i,it;
   for(i=0;i<st.hist.length;i++){
     it=st.hist[i];
@@ -166,98 +169,98 @@ function renderStats(){
 
 function renderAll(){renderSlots();renderHist();renderStats()}
 
-function newRound(exId){
-  var order=shuffle(FACTORS);
-  if(order.length>1&&order[0].n===exId){
-    var k=1+rnd(order.length-1),t=order[0];
-    order[0]=order[k];order[k]=t;
+/* ---- 一次算出 5 个：5 个因子打乱顺序各用一次，且同一数字最多 2 次 ---- */
+function planGroup(){
+  var order=shuffle(FACTORS),picks=[],i;
+  for(i=0;i<order.length&&picks.length<G;i++){
+    var f=order[i],payload;
+    var ctx={count:st.total+picks.length+1,start:performance.now(),prev:st.prev,pt:st.pt};
+    try{payload=f.run(ctx)}catch(e){payload=null}
+    if(!payload||!isDigit(payload.d)) payload={d:rnd(10),r:'安全回退'};
+
+    var limited=false,d=payload.d;
+    if(countIn(d,picks)>=MAX_SAME){
+      var pool=[],x;
+      for(x=0;x<10;x++) if(countIn(x,picks)<MAX_SAME) pool.push(x);
+      if(pool.length){d=pool[rnd(pool.length)];limited=true}
+    }
+    picks.push({d:d,f:f,r:(payload.r||'')+(limited?' · 已避开第 3 个重复':''),limited:limited});
   }
-  return order;
+  return picks;
 }
 
-/* ---- 抽一次 ---- */
+/* ---- 抽一组 ---- */
 function draw(){
   if(busy)return;
-  if(resetTimer){clearTimeout(resetTimer);resetTimer=0}
-  if(st.group.length>=G){doReset(true)}
+  if(st.group.length>=G) doReset(true);   /* 上一组已满：清空，开新的一组 */
+  if(st.pos>=st.round.length){st.round=shuffle(FACTORS);st.pos=0}
 
-  if(st.pos>=st.round.length){st.round=newRound(st.lastId);st.pos=0}
-  var f=st.round[st.pos];
+  var picks=planGroup();
+  if(!picks.length)return;
 
   busy=true;
   var orb=$('orb'),num=$('num'),stage=$('stage');
   orb.setAttribute('aria-busy','true');
   stage.className='stage on';
   num.className='num roll';
-  $('hint').textContent='正在采样…';
+  num.textContent='';
+  $('hint').textContent='正在选号…';
   $('meta').className='meta on';
-  renderFactor(f,'sampling');
+  renderFactor(picks[0].f,'sampling');
 
-  var t0=performance.now();
-  var ctx={count:st.total+1,start:t0,prev:st.prev,pt:st.pt};
-  st.prev=t0;
-  st.pt=null;
+  var spinTimer=reduce?0:setInterval(function(){num.textContent=''+rnd(10)},50);
+  var shown=0;
 
-  var spinTimer=reduce?0:setInterval(function(){
-    var ds=allowedDigits();
-    num.textContent=''+(ds.length?ds[rnd(ds.length)]:rnd(10));
-  },50);
+  function land(){
+    var item=picks[shown],i;
+    if(shown===picks.length-1&&spinTimer){clearInterval(spinTimer);spinTimer=0}
+    if(shown===0&&spinTimer){clearInterval(spinTimer);spinTimer=0}
 
-  var payload;
-  try{payload=f.run(ctx)}catch(e){payload={d:rnd(10),r:'安全回退'}}
-  if(!payload||typeof payload.d!=='number'||payload.d<0||payload.d>9||payload.d!==Math.floor(payload.d)){
-    payload={d:rnd(10),r:payload&&payload.r?payload.r:'安全回退'};
-  }
-
-  /* 约束：同一组里同一个数字最多 2 次；撞上了就在还允许的数字里换一个 */
-  var limited=false;
-  if(st.group.length<G&&countIn(payload.d)>=MAX_SAME){
-    var pool=allowedDigits();
-    if(pool.length){
-      payload={d:pool[rnd(pool.length)],r:(payload.r?payload.r+' · ':'')+'已避开第 3 个重复'};
-      limited=true;
-    }
-  }
-
-  setTimeout(function(){
-    if(spinTimer)clearInterval(spinTimer);
-    var d=payload.d,reading=payload.r||'完成';
-    num.className='num';
-    num.textContent=''+d;
-    stage.className='stage';
-    orb.removeAttribute('aria-busy');
-    $('hint').textContent='再抽一次';
-    $('used').textContent='本次因子 · '+f.n+(limited?'（限重）':'');
-    paintOrbit(d);
+    num.className='num land';
+    num.textContent=''+item.d;
+    paintOrbit(item.d);
 
     st.total++;st.pos++;
-    st.group.push({d:d,f:f});
-    st.hist.unshift({d:d,f:f});
+    st.group.push({d:item.d,f:item.f});
+    st.hist.unshift({d:item.d,f:item.f});
     if(st.hist.length>12)st.hist.length=12;
-    st.counts[d]++;st.last=d;st.lastId=f.n;
+    st.counts[item.d]++;st.last=item.d;st.lastId=item.f.n;
     $('no').textContent='NO. '+pad(st.total,3);
-
-    renderFactor(f,'done',reading);
+    $('used').textContent='本次因子 · '+item.f.n+(item.limited?'（限重）':'');
+    renderFactor(item.f,'done',item.r);
     renderAll();
-    busy=false;
 
-    if(st.group.length>=G){
-      $('gstat').textContent='本组已满 · 自动复位中';
-      resetTimer=setTimeout(function(){resetTimer=0;doReset(false)},1500);
-    }
-  },reduce?120:680);
+    /* 给刚落下的那格加个弹入动画 */
+    var cells=$('slots').getElementsByTagName('div');
+    var cell=cells[st.group.length-1];
+    if(cell&&cell.className.indexOf('new')<0) cell.className+=' new';
+
+    shown++;
+    if(shown>=picks.length) finish();
+    else setTimeout(land,STEP);
+  }
+
+  function finish(){
+    busy=false;
+    orb.removeAttribute('aria-busy');
+    stage.className='stage';
+    $('hint').textContent='再抽一组';
+    $('gstat').textContent='本组已满 · 再点一次出新一组';
+  }
+
+  setTimeout(land,STEP);   /* 第一个号码也在 0.5 秒后出现 */
 }
 
 function doReset(keepDigit){
   st.group=[];st.hist=[];st.counts=[0,0,0,0,0,0,0,0,0,0];st.total=0;st.pos=0;st.last=null;
-  st.round=newRound(st.lastId);st.prev=null;
+  st.round=shuffle(FACTORS);st.prev=null;
   if(!keepDigit){
     $('no').textContent='NO. 000';
     $('used').textContent='等待第一次抽取';
     $('meta').className='meta';
     $('num').className='num idle';
     $('num').textContent='?';
-    $('hint').textContent='点击抽取';
+    $('hint').textContent='点一下出 5 个号码';
     paintOrbit(-1);
   }
   renderFactor(st.round[0],'ready');
@@ -305,7 +308,7 @@ if(window.addEventListener){
   },{passive:true});
 }
 
-st.round=newRound(null);
+st.round=shuffle(FACTORS);
 st.pos=0;
 renderFactor(st.round[0],'ready');
 renderAll();
