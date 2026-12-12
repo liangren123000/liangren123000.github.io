@@ -95,7 +95,6 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 7px 3px 3px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.024)}
 .chip b{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--soft);color:var(--accent);font:650 12px/1 ui-monospace,Menlo,monospace}
 .chip i{font:8.5px/1 -apple-system,"PingFang SC",sans-serif;font-style:normal;color:var(--muted);max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.chip.new{animation:pop .42s cubic-bezier(.2,.9,.25,1)}
 .empty{color:var(--dim);font-size:10px;line-height:30px}
 .stats{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;align-items:end}
 .col{display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -106,6 +105,7 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 .col.hot span{color:var(--accent)}
 .col em{font:8px/1 ui-monospace,Menlo,monospace;font-style:normal;color:var(--dim)}
 .foot{margin-top:14px;padding-top:10px;border-top:1px solid var(--line);color:var(--dim);font-size:9px;line-height:1.7;letter-spacing:.03em}
+.ver{display:block;margin-top:6px;color:#465064;font:8px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em}
 </style>
 </head>
 <body>
@@ -155,9 +155,11 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
     <div class="stats" id="stats"></div>
   </div>
 
-  <div class="foot">LOCAL ONLY · 所有随机计算都在你的手机上完成，不上传任何数据。<br>规则：一次出 5 位 · 间隔 0.5 秒 · 因子不重复 · <b style="color:#8d99ad">同一数字最多 2 次</b></div>
+  <div class="foot">LOCAL ONLY · 所有随机计算都在你的手机上完成，不上传任何数据。<br>规则：一次出 5 位 · 间隔 0.5 秒 · 因子不重复 · <b style="color:#8d99ad">同一数字最多 2 次</b>
+    <span class="ver">BUILD 20261212-C / BATCH</span>
+  </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=20261212c"></script>
 </body>
 </html>
