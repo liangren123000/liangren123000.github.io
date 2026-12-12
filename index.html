@@ -55,6 +55,8 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 .num{font:640 72px/1 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-3px;text-indent:-2px;transition:color .3s}
 .num.idle{color:var(--dim);opacity:.55}
 .num.roll{color:var(--accent);opacity:.9}
+.num.land{animation:land .34s cubic-bezier(.2,.8,.2,1)}
+@keyframes land{from{transform:scale(.8);opacity:.4}60%{transform:scale(1.06);opacity:1}to{transform:none;opacity:1}}
 .hint{font-size:10px;letter-spacing:.08em;color:var(--muted);transition:color .3s}
 .stage.on .hint{color:var(--accent)}
 .meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
@@ -87,10 +89,13 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 .slot.on i{color:var(--muted)}
 .slot.full{border-style:solid;border-color:rgba(255,180,120,.45);background:linear-gradient(160deg,rgba(255,180,120,.12),transparent 72%)}
 .slot.full b{color:#ffc07a;text-shadow:0 0 18px rgba(255,180,120,.22)}
+.slot.new{animation:pop .42s cubic-bezier(.2,.9,.25,1)}
+@keyframes pop{from{transform:scale(.82);opacity:.3}55%{transform:scale(1.05);opacity:1}to{transform:none;opacity:1}}
 .hist{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 7px 3px 3px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.024)}
 .chip b{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--soft);color:var(--accent);font:650 12px/1 ui-monospace,Menlo,monospace}
 .chip i{font:8.5px/1 -apple-system,"PingFang SC",sans-serif;font-style:normal;color:var(--muted);max-width:56px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip.new{animation:pop .42s cubic-bezier(.2,.9,.25,1)}
 .empty{color:var(--dim);font-size:10px;line-height:30px}
 .stats{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;align-items:end}
 .col{display:flex;flex-direction:column;align-items:center;gap:3px}
@@ -113,16 +118,16 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
     <div class="st"><span class="dot"></span>纯本地生成</div>
   </div>
 
-  <h1>0–9 随机选号<em id="accent">每次都换个因子。</em></h1>
-  <p class="lede">五种因子轮换上场，每组抽 5 位。因子不重复；<b>同一组里同一个数字最多出现 2 次</b>。抽满 5 位自动复位。</p>
+  <h1>0–9 随机选号<em id="accent">每次亮五个。</em></h1>
+  <p class="lede">点一下，<b>5 个号码依次亮出</b>（每个间隔 0.5 秒）。每组 5 位：因子不重复，同一数字最多出现 2 次。</p>
 
   <div class="stage" id="stage">
     <div class="ring" id="ring"></div>
     <div class="spin"></div>
-    <button class="orb" id="orb" type="button" aria-label="抽取一个 0 到 9 的随机数字">
+    <button class="orb" id="orb" type="button" aria-label="一次抽取 5 个 0 到 9 的随机数字">
       <span class="eyebrow">THIS DRAW</span>
       <span class="num idle" id="num">?</span>
-      <span class="hint" id="hint">点击抽取</span>
+      <span class="hint" id="hint">点一下出 5 个号码</span>
     </button>
   </div>
 
@@ -136,13 +141,13 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
   </div>
 
   <div class="panel">
-    <div class="ph"><b>本组五位</b><em id="gstat">0 / 5 · 数字最多重复 2 次</em></div>
+    <div class="ph"><b>本组五位</b><em id="gstat">0 / 5 · 点一下出 5 个</em></div>
     <div class="group" id="slots"></div>
   </div>
 
   <div class="panel">
     <div class="ph"><b>抽取轨迹</b><em id="htotal">0 次</em></div>
-    <div class="hist" id="hist"><span class="empty">每一次抽取会记录在这里</span></div>
+    <div class="hist" id="hist"><span class="empty">点击抽取后记录会出现在这里</span></div>
   </div>
 
   <div class="panel">
@@ -150,7 +155,7 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
     <div class="stats" id="stats"></div>
   </div>
 
-  <div class="foot">LOCAL ONLY · 所有随机计算都在你的手机上完成，不上传任何数据。<br>规则：每组 5 位 · 因子不重复 · <b style="color:#8d99ad">同一数字最多 2 次</b></div>
+  <div class="foot">LOCAL ONLY · 所有随机计算都在你的手机上完成，不上传任何数据。<br>规则：一次出 5 位 · 间隔 0.5 秒 · 因子不重复 · <b style="color:#8d99ad">同一数字最多 2 次</b></div>
 </div>
 
 <script src="app.js"></script>
