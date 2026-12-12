@@ -1,6 +1,7 @@
 /* 0–9 随机选号器 · 逻辑层
-   规则：点一次出 5 个号码，按 0.5 秒间隔依次亮出；
-        5 张牌用 5 个不同因子（打乱顺序）；同一组里同一个数字最多出现 2 次。 */
+   规则：点一次出 5 个号码，按 0.5 秒间隔依次亮在大圆球下方；
+        5 个号码来自 5 个不同因子（顺序随机）；同一组里同一个数字最多出现 2 次；
+        一组出完后大圆球回到问号。 */
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
@@ -212,8 +213,7 @@ function draw(){
   var shown=0;
 
   function land(){
-    var item=picks[shown],i;
-    if(shown===picks.length-1&&spinTimer){clearInterval(spinTimer);spinTimer=0}
+    var item=picks[shown];
     if(shown===0&&spinTimer){clearInterval(spinTimer);spinTimer=0}
 
     num.className='num land';
@@ -246,6 +246,13 @@ function draw(){
     stage.className='stage';
     $('hint').textContent='再抽一组';
     $('gstat').textContent='本组已满 · 再点一次出新一组';
+    /* 一组出完后，大圆球回到问号（5 个号码留在下方） */
+    setTimeout(function(){
+      if(busy) return;                 /* 已经又开始下一组了，别覆盖 */
+      num.className='num idle';
+      num.textContent='?';
+      paintOrbit(-1);
+    },520);
   }
 
   setTimeout(land,STEP);   /* 第一个号码也在 0.5 秒后出现 */
