@@ -1,14 +1,18 @@
 /* 0–9 随机选号器 · 逻辑层
-   规则：点一次出 5 个号码，逐个现场随机、按 0.5 秒间隔依次亮在大圆球下方
-        （先出第 1 个，再抽第 2 个，…，不是一次算完）；
-        5 个号码来自 5 个不同因子（顺序随机）；同一组里同一个数字最多出现 2 次；
-        一组出完后大圆球回到问号。 */
+   规则：
+   1) 点一次出 5 个号码，逐个现场随机、按 0.5 秒间隔依次亮出（先出第 1 个，再抽第 2 个…）；
+   2) 5 个号码来自 5 个不同因子（顺序随机）；
+   3) 默认 5 个数字各不相同；只有约 1/4 的组允许出现一对重复；
+      任何数字在任何组里都不会超过 2 次；
+   4) 一组出完后大圆球回到问号。 */
 (function(){
 'use strict';
 var $=function(id){return document.getElementById(id)};
 var reduce=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-var G=5, MAX_SAME=2, STEP=500, startAt=performance.now(), trail=[], busy=false, lastTap=0, cx=null;
-var st={round:[],pos:0,group:[],hist:[],counts:[0,0,0,0,0,0,0,0,0,0],total:0,lastId:null,prev:null,pt:null,last:null};
+var G=5, MAX_SAME=2, STEP=500, PAIR_CHANCE=0.25;
+var startAt=performance.now(), trail=[], busy=false, lastTap=0, cx=null;
+var st={round:[],pos:0,group:[],hist:[],counts:[0,0,0,0,0,0,0,0,0,0],
+        total:0,lastId:null,prev:null,pt:null,last:null,allowPair:false,pairUsed:false};
 
 function rnd(max){
   if(max<=0)return 0;
@@ -113,11 +117,6 @@ function countIn(d,list){
   for(i=0;i<arr.length;i++) if(arr[i].d===d) n++;
   return n;
 }
-function allowedDigits(){
-  var out=[],d;
-  for(d=0;d<10;d++) if(countIn(d)<MAX_SAME) out.push(d);
-  return out;
-}
 
 /* ---- 渲染 ---- */
 function renderFactor(f,mode,reading){
@@ -142,9 +141,12 @@ function renderSlots(){
     }
   }
   $('slots').innerHTML=h;
-  $('gstat').textContent=st.group.length>=G
-    ? '本组已满 · 再点一次出新一组'
-    : (st.group.length+' / '+G+' · 还可抽 '+allowedDigits().length+' 个数字');
+
+  var txt;
+  if(st.group.length>=G) txt='本组已满 · 再点一次出新一组';
+  else if(st.group.length===0) txt='0 / 5 · 点一下出 5 个';
+  else txt=st.group.length+' / '+G+' · '+(st.allowPair?'本组可出现一对重复':'本组数字各不相同');
+  $('gstat').textContent=txt;
 }
 
 function renderHist(){
@@ -171,8 +173,10 @@ function renderStats(){
 
 function renderAll(){renderSlots();renderHist();renderStats()}
 
-/* ---- 现场生成一个号码：调用这个因子的那一刻才算（不是提前批量算好）---- */
-function computeOne(f){
+/* ---- 现场生成一个号码：调用这个因子的那一刻才算 ----
+   默认要求「本组数字各不相同」；若本组抽中了「允许一对重复」的名额，
+   第一次撞车就接受它，之后仍然要求不重复。任何数字最多 2 次。 */
+function pickOne(f){
   var payload;
   var ctx={count:st.total+1,start:performance.now(),prev:st.prev,pt:st.pt};
   st.prev=ctx.start;
@@ -180,13 +184,21 @@ function computeOne(f){
   try{payload=f.run(ctx)}catch(e){payload=null}
   if(!payload||!isDigit(payload.d)) payload={d:rnd(10),r:'安全回退'};
 
-  var limited=false,d=payload.d;
-  if(countIn(d)>=MAX_SAME){
-    var pool=[],x;
-    for(x=0;x<10;x++) if(countIn(x)<MAX_SAME) pool.push(x);
-    if(pool.length){d=pool[rnd(pool.length)];limited=true}
+  var d=payload.d, note='';
+  var same=countIn(d);
+
+  if(same>0){
+    var canPair=st.allowPair&&!st.pairUsed&&same<MAX_SAME;
+    if(canPair){
+      st.pairUsed=true;                  /* 用掉本组唯一的一对名额 */
+    }else{
+      var pool=[],x;
+      for(x=0;x<10;x++) if(countIn(x)===0) pool.push(x);
+      if(pool.length){d=pool[rnd(pool.length)];note=' · 已换成未出现的数字';}
+    }
   }
-  return {d:d,f:f,r:(payload.r||'')+(limited?' · 已避开第 3 个重复':''),limited:limited};
+
+  return {d:d,f:f,r:(payload.r||'')+note,limited:!!note};
 }
 
 /* ---- 抽一组：一格一格来 ---- */
@@ -194,6 +206,10 @@ function draw(){
   if(busy)return;
   if(st.group.length>=G) doReset(true);   /* 上一组已满：清空，开新的一组 */
   if(st.pos>=st.round.length){st.round=shuffle(FACTORS);st.pos=0}
+
+  /* 本组是否允许出现一对重复（约 1/4 的组） */
+  st.allowPair=rnd(1000)<Math.round(PAIR_CHANCE*1000);
+  st.pairUsed=false;
 
   var queue=shuffle(FACTORS);   /* 本组用哪五个因子、什么顺序 */
   var idx=0;
@@ -207,6 +223,7 @@ function draw(){
   $('hint').textContent='正在选号…';
   $('meta').className='meta on';
   renderFactor(queue[0],'sampling');
+  renderSlots();
 
   var spinTimer=reduce?0:setInterval(function(){num.textContent=''+rnd(10)},50);
 
@@ -214,7 +231,7 @@ function draw(){
     if(spinTimer){clearInterval(spinTimer);spinTimer=0}
     if(idx>=queue.length){finish();return}
 
-    var item=computeOne(queue[idx]);   /* ← 先随机好这一个，才轮到下一个 */
+    var item=pickOne(queue[idx]);   /* ← 先随机好这一个，才轮到下一个 */
 
     num.className='num land';
     num.textContent=''+item.d;
@@ -226,7 +243,7 @@ function draw(){
     if(st.hist.length>12)st.hist.length=12;
     st.counts[item.d]++;st.last=item.d;st.lastId=item.f.n;
     $('no').textContent='NO. '+pad(st.total,3);
-    $('used').textContent='本次因子 · '+item.f.n+(item.limited?'（限重）':'');
+    $('used').textContent='本次因子 · '+item.f.n+(item.limited?'（已换号）':'');
     renderFactor(item.f,'done',item.r);
     renderAll();
 
@@ -262,7 +279,7 @@ function draw(){
 
 function doReset(keepDigit){
   st.group=[];st.hist=[];st.counts=[0,0,0,0,0,0,0,0,0,0];st.total=0;st.pos=0;st.last=null;
-  st.round=shuffle(FACTORS);st.prev=null;
+  st.round=shuffle(FACTORS);st.prev=null;st.allowPair=false;st.pairUsed=false;
   if(!keepDigit){
     $('no').textContent='NO. 000';
     $('used').textContent='等待第一次抽取';
