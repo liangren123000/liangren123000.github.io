@@ -59,7 +59,29 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 @keyframes land{from{transform:scale(.8);opacity:.4}60%{transform:scale(1.06);opacity:1}to{transform:none;opacity:1}}
 .hint{font-size:10px;letter-spacing:.08em;color:var(--muted);transition:color .3s}
 .stage.on .hint{color:var(--accent)}
-.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;padding-top:10px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
+
+/* ---- 大圆球正下方的 5 个号码 ---- */
+.picks{margin-top:8px}
+.picks-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 9px;
+  font:9px/1 ui-monospace,Menlo,monospace;letter-spacing:.12em;color:var(--dim)}
+.picks-hd b{font-weight:400;letter-spacing:.16em}
+.group{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+  height:96px;border:1px dashed rgba(255,255,255,.11);border-radius:14px;background:rgba(255,255,255,.015);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.02)}
+.slot b{font:700 40px/1 ui-monospace,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:-2px;color:var(--dim);transition:color .3s}
+.slot i{font:8.5px/1.2 -apple-system,"PingFang SC",sans-serif;font-style:normal;color:var(--dim);max-width:100%;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slot.next{border-style:dashed;border-color:var(--edge);background:linear-gradient(160deg,var(--soft),transparent 70%)}
+.slot.next i{color:var(--accent)}
+.slot.on{border-style:solid;border-color:var(--edge);background:linear-gradient(160deg,var(--soft),transparent 72%)}
+.slot.on b{color:var(--accent);text-shadow:0 0 22px var(--soft)}
+.slot.on i{color:var(--muted)}
+.slot.full{border-style:solid;border-color:rgba(255,180,120,.5);background:linear-gradient(160deg,rgba(255,180,120,.13),transparent 72%)}
+.slot.full b{color:#ffc07a;text-shadow:0 0 22px rgba(255,180,120,.25)}
+.slot.new{animation:pop .42s cubic-bezier(.2,.9,.25,1)}
+@keyframes pop{from{transform:scale(.8);opacity:.25}55%{transform:scale(1.06);opacity:1}to{transform:none;opacity:1}}
+
+.meta{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;padding-top:11px;border-top:1px solid var(--line);font-size:10px;color:var(--muted)}
 .meta i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#4d586c;margin-right:6px;vertical-align:1px;transition:background .3s,box-shadow .3s}
 .meta.on i{background:var(--accent);box-shadow:0 0 10px var(--accent)}
 .no{font:9px/1 ui-monospace,Menlo,monospace;letter-spacing:.1em;color:var(--dim)}
@@ -78,19 +100,6 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
 .ph{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font:8.5px/1 ui-monospace,Menlo,monospace;letter-spacing:.14em;color:var(--dim)}
 .ph b{font:600 11px/1.2 -apple-system,"PingFang SC",sans-serif;letter-spacing:.12em;color:#c9d2e2}
 .ph em{font-style:normal;color:var(--muted)}
-.group{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
-.slot{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:66px;border:1px dashed rgba(255,255,255,.1);border-radius:10px;background:rgba(255,255,255,.015)}
-.slot b{font:700 22px/1 ui-monospace,Menlo,monospace;color:var(--dim)}
-.slot i{font:7.5px/1.2 -apple-system,"PingFang SC",sans-serif;font-style:normal;color:var(--dim);max-width:100%;padding:0 3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.slot.next{border-style:dashed;border-color:var(--edge);background:linear-gradient(160deg,var(--soft),transparent 70%)}
-.slot.next i{color:var(--accent)}
-.slot.on{border-style:solid;border-color:var(--edge);background:linear-gradient(160deg,var(--soft),transparent 72%)}
-.slot.on b{color:var(--accent);text-shadow:0 0 18px var(--soft)}
-.slot.on i{color:var(--muted)}
-.slot.full{border-style:solid;border-color:rgba(255,180,120,.45);background:linear-gradient(160deg,rgba(255,180,120,.12),transparent 72%)}
-.slot.full b{color:#ffc07a;text-shadow:0 0 18px rgba(255,180,120,.22)}
-.slot.new{animation:pop .42s cubic-bezier(.2,.9,.25,1)}
-@keyframes pop{from{transform:scale(.82);opacity:.3}55%{transform:scale(1.05);opacity:1}to{transform:none;opacity:1}}
 .hist{display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
 .chip{display:inline-flex;align-items:center;gap:5px;padding:3px 7px 3px 3px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.024)}
 .chip b{display:grid;place-items:center;width:22px;height:22px;border-radius:5px;background:var(--soft);color:var(--accent);font:650 12px/1 ui-monospace,Menlo,monospace}
@@ -131,6 +140,11 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
     </button>
   </div>
 
+  <div class="picks">
+    <div class="picks-hd"><b>本组五位</b><span id="gstat">0 / 5 · 点一下出 5 个</span></div>
+    <div class="group" id="slots"></div>
+  </div>
+
   <div class="meta" id="meta"><span><i></i><span id="used">等待第一次抽取</span></span><span class="no" id="no">NO. 000</span></div>
 
   <div class="card">
@@ -138,11 +152,6 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
     <div class="mid"><h2 id="fname">加密熵池</h2><span class="tag" id="ftag">CSPRNG</span></div>
     <p id="fdesc">浏览器加密随机数，取 32 位整数后映射到 0–9。</p>
     <div class="rd"><span>本次读数</span><code id="fread">等待抽取</code></div>
-  </div>
-
-  <div class="panel">
-    <div class="ph"><b>本组五位</b><em id="gstat">0 / 5 · 点一下出 5 个</em></div>
-    <div class="group" id="slots"></div>
   </div>
 
   <div class="panel">
@@ -156,10 +165,10 @@ h1 em{display:block;color:var(--accent);font-style:normal;font-size:19px;margin-
   </div>
 
   <div class="foot">LOCAL ONLY · 所有随机计算都在你的手机上完成，不上传任何数据。<br>规则：一次出 5 位 · 间隔 0.5 秒 · 因子不重复 · <b style="color:#8d99ad">同一数字最多 2 次</b>
-    <span class="ver">BUILD 20261212-C / BATCH</span>
+    <span class="ver">BUILD 20261212-D / BIGPICKS</span>
   </div>
 </div>
 
-<script src="app.js?v=20261212c"></script>
+<script src="app.js?v=20261212d"></script>
 </body>
 </html>
