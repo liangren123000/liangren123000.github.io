@@ -1,5 +1,6 @@
 /* 0–9 随机选号器 · 逻辑层
-   规则：点一次出 5 个号码，按 0.5 秒间隔依次亮在大圆球下方；
+   规则：点一次出 5 个号码，逐个现场随机、按 0.5 秒间隔依次亮在大圆球下方
+        （先出第 1 个，再抽第 2 个，…，不是一次算完）；
         5 个号码来自 5 个不同因子（顺序随机）；同一组里同一个数字最多出现 2 次；
         一组出完后大圆球回到问号。 */
 (function(){
@@ -42,7 +43,7 @@ var FACTORS=[
     else{v=Math.floor(Math.random()*4294967296)}
     return {d:bucket(v),r:'0x'+('00000000'+(v>>>0).toString(16).toUpperCase()).slice(-8)};
   }},
- {n:'时间晶振',t:'HR-TIME',c:'#ffcf6b',d:'点击瞬间的高精度时钟，毫秒与微秒抖动一起混合。',
+ {n:'时间晶振',t:'HR-TIME',c:'#ffcf6b',d:'这一格落地那一刻的高精度时钟，毫秒与微秒抖动一起混合。',
   run:function(x){
     var p=performance.now(),w=Math.floor(p)>>>0,m=Math.floor((p%1)*1000000)>>>0,n=Date.now()>>>0;
     var s=fmix((w^Math.imul(m,0x9e3779b1)^n^Math.imul(x.count,0x85ebca6b))>>>0);
@@ -62,7 +63,7 @@ var FACTORS=[
       return {d:bucket(fmix(h)),r:'键盘触发 · 时钟补位'}}
     return {d:bucket(fmix(h)),r:c+' 个轨迹点'};
   }},
- {n:'点击节拍',t:'TEMPO',c:'#ff8fa8',d:'两次点击之间的微秒间隔，参与决定落点。',
+ {n:'点击节拍',t:'TEMPO',c:'#ff8fa8',d:'与上一个号码之间的微秒间隔，参与决定这一格的落点。',
   run:function(x){
     var iv=(x.prev==null)?(x.start-startAt):(x.start-x.prev);
     var us=Math.max(0,Math.round(iv*1000));
@@ -170,34 +171,32 @@ function renderStats(){
 
 function renderAll(){renderSlots();renderHist();renderStats()}
 
-/* ---- 一次算出 5 个：5 个因子打乱顺序各用一次，且同一数字最多 2 次 ---- */
-function planGroup(){
-  var order=shuffle(FACTORS),picks=[],i;
-  for(i=0;i<order.length&&picks.length<G;i++){
-    var f=order[i],payload;
-    var ctx={count:st.total+picks.length+1,start:performance.now(),prev:st.prev,pt:st.pt};
-    try{payload=f.run(ctx)}catch(e){payload=null}
-    if(!payload||!isDigit(payload.d)) payload={d:rnd(10),r:'安全回退'};
+/* ---- 现场生成一个号码：调用这个因子的那一刻才算（不是提前批量算好）---- */
+function computeOne(f){
+  var payload;
+  var ctx={count:st.total+1,start:performance.now(),prev:st.prev,pt:st.pt};
+  st.prev=ctx.start;
+  st.pt=null;
+  try{payload=f.run(ctx)}catch(e){payload=null}
+  if(!payload||!isDigit(payload.d)) payload={d:rnd(10),r:'安全回退'};
 
-    var limited=false,d=payload.d;
-    if(countIn(d,picks)>=MAX_SAME){
-      var pool=[],x;
-      for(x=0;x<10;x++) if(countIn(x,picks)<MAX_SAME) pool.push(x);
-      if(pool.length){d=pool[rnd(pool.length)];limited=true}
-    }
-    picks.push({d:d,f:f,r:(payload.r||'')+(limited?' · 已避开第 3 个重复':''),limited:limited});
+  var limited=false,d=payload.d;
+  if(countIn(d)>=MAX_SAME){
+    var pool=[],x;
+    for(x=0;x<10;x++) if(countIn(x)<MAX_SAME) pool.push(x);
+    if(pool.length){d=pool[rnd(pool.length)];limited=true}
   }
-  return picks;
+  return {d:d,f:f,r:(payload.r||'')+(limited?' · 已避开第 3 个重复':''),limited:limited};
 }
 
-/* ---- 抽一组 ---- */
+/* ---- 抽一组：一格一格来 ---- */
 function draw(){
   if(busy)return;
   if(st.group.length>=G) doReset(true);   /* 上一组已满：清空，开新的一组 */
   if(st.pos>=st.round.length){st.round=shuffle(FACTORS);st.pos=0}
 
-  var picks=planGroup();
-  if(!picks.length)return;
+  var queue=shuffle(FACTORS);   /* 本组用哪五个因子、什么顺序 */
+  var idx=0;
 
   busy=true;
   var orb=$('orb'),num=$('num'),stage=$('stage');
@@ -207,14 +206,15 @@ function draw(){
   num.textContent='';
   $('hint').textContent='正在选号…';
   $('meta').className='meta on';
-  renderFactor(picks[0].f,'sampling');
+  renderFactor(queue[0],'sampling');
 
   var spinTimer=reduce?0:setInterval(function(){num.textContent=''+rnd(10)},50);
-  var shown=0;
 
-  function land(){
-    var item=picks[shown];
-    if(shown===0&&spinTimer){clearInterval(spinTimer);spinTimer=0}
+  function next(){
+    if(spinTimer){clearInterval(spinTimer);spinTimer=0}
+    if(idx>=queue.length){finish();return}
+
+    var item=computeOne(queue[idx]);   /* ← 先随机好这一个，才轮到下一个 */
 
     num.className='num land';
     num.textContent=''+item.d;
@@ -230,14 +230,16 @@ function draw(){
     renderFactor(item.f,'done',item.r);
     renderAll();
 
-    /* 给刚落下的那格加个弹入动画 */
     var cells=$('slots').getElementsByTagName('div');
     var cell=cells[st.group.length-1];
     if(cell&&cell.className.indexOf('new')<0) cell.className+=' new';
 
-    shown++;
-    if(shown>=picks.length) finish();
-    else setTimeout(land,STEP);
+    idx++;
+    if(idx>=queue.length) finish();
+    else{
+      $('hint').textContent='抽第 '+(idx+1)+' 个…';
+      setTimeout(next,STEP);          /* 隔 0.5 秒再去随机下一个 */
+    }
   }
 
   function finish(){
@@ -248,14 +250,14 @@ function draw(){
     $('gstat').textContent='本组已满 · 再点一次出新一组';
     /* 一组出完后，大圆球回到问号（5 个号码留在下方） */
     setTimeout(function(){
-      if(busy) return;                 /* 已经又开始下一组了，别覆盖 */
+      if(busy) return;
       num.className='num idle';
       num.textContent='?';
       paintOrbit(-1);
     },520);
   }
 
-  setTimeout(land,STEP);   /* 第一个号码也在 0.5 秒后出现 */
+  setTimeout(next,STEP*0.9);   /* 第一个号码也在约 0.5 秒后出现 */
 }
 
 function doReset(keepDigit){
